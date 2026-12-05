@@ -1,38 +1,59 @@
 using Catalyst, CSV, DataFrames, Downloads, JumpProcesses, SBML, SBMLImporter, SciMLBase,
-    Test
+    StableRNGs, Test
 
 include(joinpath(@__DIR__, "common.jl"))
 include(joinpath(@__DIR__, "testsuite_support.jl"))
 
+# As the scores below are random, a correct simulator will occasionally fail a time point.
+# As time points are correlated, a single excursion often spans a few consecutive time
+# points, hence up to three failing time points per variable and score are allowed
+const MAX_FAILING_TIME_POINTS = 3
+# StableRNG gives the same random numbers across Julia versions, hence the same results
+const SEED = 1
+# The skewed distribution of dsmts-001-03 (case 00003) makes the standard deviation test
+# invalid for large t, as its normality assumption does not hold (DSMTS user guide)
+const SD_TEST_NOT_APPLICABLE = ["00003"]
+
 function read_settings(settings_url::String)
-    settings = String(take!(Downloads.download(settings_url, IOBuffer())))
-    settings_lines = split(settings, '\n')
-    species_test = Symbol.(
-        replace.(split(split(settings_lines[4], ":")[2], ','), " " => "")
-    )
+    settings_str = String(take!(Downloads.download(settings_url, IOBuffer())))
+    settings = Dict{String, String}()
+    for line in split(settings_str, '\n')
+        !occursin(':', line) && continue
+        key, value = split(line, ':'; limit = 2)
+        settings[strip(key)] = strip(value)
+    end
+    parse_list(x) = filter(!isempty, String.(strip.(split(x, ','))))
+    parse_range(x) = parse.(Float64, split(replace(x, r"\(|\)| " => ""), ","))
 
-    mean_range = parse.(
-        Float64,
-        split(
-            replace.(split(settings_lines[10], ":")[2], r"\(|\)| " => ""),
-            ","
-        )
-    )
-    sd_range = parse.(
-        Float64,
-        split(
-            replace.(split(settings_lines[11], ":")[2], r"\(|\)| " => ""),
-            ","
-        )
-    )
+    species_test = Symbol.(parse_list(settings["variables"]))
+    output = parse_list(settings["output"])
+    mean_range = parse_range(settings["meanRange"])
+    sd_range = parse_range(settings["sdRange"])
+    return species_test, output, mean_range, sd_range
+end
 
-    return species_test, mean_range, sd_range
+# Number of time points where the score (computed from the simulated value x, the expected
+# value and the expected standard deviation sigma) is outside the range. If sigma is zero
+# the simulated value must equal the expected value
+function n_failing_time_points(
+        score::Function, x_sim::Vector{Float64}, x_expected::Vector{Float64},
+        sigma::Vector{Float64}, range::Vector{Float64}
+    )::Int64
+    n_failing = 0
+    for i in eachindex(x_sim)
+        if sigma[i] == 0
+            n_failing += !isapprox(x_sim[i], x_expected[i]; atol = 1.0e-8)
+            continue
+        end
+        n_failing += !(range[1] < score(x_sim[i], x_expected[i], sigma[i]) < range[2])
+    end
+    return n_failing
 end
 
 function test_stochastic_testcase(test_case::String; nsolve::Integer = 20000)
     base_url = "https://raw.githubusercontent.com/sbmlteam/sbml-test-suite/master/cases/stochastic/$test_case/$test_case"
 
-    species_test, mean_range, sd_range = read_settings(base_url * "-settings.txt")
+    species_test, output, mean_range, sd_range = read_settings(base_url * "-settings.txt")
 
     _results_url = base_url * "-results.csv"
     _results = String(take!(Downloads.download(_results_url, IOBuffer())))
@@ -85,12 +106,12 @@ function test_stochastic_testcase(test_case::String; nsolve::Integer = 20000)
         if test_case != "00033"
             sol = solve(
                 eprob, SSAStepper(), EnsembleSerial(), trajectories = nsolve,
-                saveat = t_save, callback = cb
+                saveat = t_save, callback = cb, rng = StableRNG(SEED)
             )
         else
             sol = solve(
                 eprob, FunctionMap(), EnsembleSerial(), trajectories = nsolve,
-                saveat = t_save, callback = cb
+                saveat = t_save, callback = cb, rng = StableRNG(SEED)
             )
         end
 
@@ -104,18 +125,27 @@ function test_stochastic_testcase(test_case::String; nsolve::Integer = 20000)
             sim_mean = sim_mean[i_specie, :]
             sim_sd = sqrt.(sim_var[i_specie, :])
 
-            if to_check_no_whitespace * "-mean" in names(results)
-                reference_sol = results[!, to_check_no_whitespace * "-mean"]
-                @test all(
-                    reference_sol .+ mean_range[1] .< sim_mean .< reference_sol .+ mean_range[2]
-                )
-            end
-
-            if to_check_no_whitespace * "-sd" in names(results)
-                reference_sol = results[!, to_check_no_whitespace * "-sd"]
-                @test all(
-                    reference_sol .+ sd_range[1] .< sim_sd .< reference_sol .+ sd_range[2]
-                )
+            # Scores as defined by the SBML test suite (cases/stochastic/README.md): Z for
+            # the mean must be within meanRange, and Y for the standard deviation within
+            # sdRange. The expected standard deviation is needed for both scores
+            expected_mean = Float64.(results[!, to_check_no_whitespace * "-mean"])
+            expected_sd = Float64.(results[!, to_check_no_whitespace * "-sd"])
+            @testset "$(basename(sbml_url)) $(to_check_no_whitespace)" begin
+                if to_check_no_whitespace * "-mean" in output
+                    z_score(x, mu, sigma) = sqrt(nsolve) * (x - mu) / sigma
+                    n_failing = n_failing_time_points(
+                        z_score, sim_mean, expected_mean, expected_sd, mean_range
+                    )
+                    @test n_failing ≤ MAX_FAILING_TIME_POINTS
+                end
+                if to_check_no_whitespace * "-sd" in output &&
+                        !(test_case in SD_TEST_NOT_APPLICABLE)
+                    y_score(s, sigma, _) = sqrt(nsolve / 2) * (s^2 / sigma^2 - 1)
+                    n_failing = n_failing_time_points(
+                        y_score, sim_sd, expected_sd, expected_sd, sd_range
+                    )
+                    @test n_failing ≤ MAX_FAILING_TIME_POINTS
+                end
             end
         end
     end

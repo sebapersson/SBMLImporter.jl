@@ -17,7 +17,8 @@ end
 
 function _template_reaction(
         reactants::String, products::String, r_S::String, p_S::String, propensity::String,
-        name::String, id::String, is_massaction::Bool
+        name::String, id::String, is_massaction::Bool, massaction::Bool,
+        combinatoric_ratelaw::Bool
     )::String
     reaction = "\t\t"
     if is_massaction
@@ -32,7 +33,8 @@ function _template_reaction(
     metadata = "[:name => \"$(name)\", :id => \"$(id)\"]"
     reaction *= "; metadata = $(metadata), "
     if is_massaction
-        reaction *= "only_use_rate=false)),\n"
+        reaction *= "only_use_rate=false), $(massaction); \
+            combinatoric_ratelaw=$(combinatoric_ratelaw)),\n"
     else
         reaction *= "only_use_rate=true),\n"
     end

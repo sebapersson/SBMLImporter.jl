@@ -183,8 +183,11 @@ function _get_system_parameters(model_SBML::ModelSBML)::Tuple{String, String}
 end
 
 function _get_system_reactions(model_SBML::ModelSBML, massaction::Bool)::Tuple{String, Bool}
+    # Whether the ReactionSystem uses combinatoric rate laws (all_integer_S) must be known
+    # when computing mass action rate constants, so it is computed in a first pass over the
+    # reactions, and the reactions are written in a second pass
     all_integer_S::Bool = true
-    catalyst_reactions = "\t_reactions = [\n"
+    reactions_info = Tuple{String, String, String, String, String, String, String, Bool}[]
     for (id, r) in model_SBML.reactions
         # Can happen for models with species that are boundary conditions, as boundary
         # condition species do not partake in reactions
@@ -207,13 +210,19 @@ function _get_system_reactions(model_SBML::ModelSBML, massaction::Bool)::Tuple{S
                 $id is not massaction. It is parsed as non massaction reaction, which \
                 can negative impact simulation times."
         end
-        catalyst_reactions *= _template_reaction(
-            reactants, products, r_S, p_S, propensity, r.name, r.id, is_massaction
+        push!(
+            reactions_info,
+            (reactants, products, r_S, p_S, propensity, r.name, r.id, is_massaction)
         )
 
         # For creating the reaction system we need to know if only integer stoichiometry
         # holds for all reactions
         all_integer_S = all_integer_S ? all([r_integer_S, p_integer_S]) : all_integer_S
+    end
+
+    catalyst_reactions = "\t_reactions = [\n"
+    for reaction_info in reactions_info
+        catalyst_reactions *= _template_reaction(reaction_info..., massaction, all_integer_S)
     end
     return catalyst_reactions, all_integer_S
 end
@@ -352,11 +361,39 @@ function _reaction_str_to_vec(model_SBML_sys::ModelSBMLSystem)
     return _reactions
 end
 
-function update_rate_reaction(rx; combinatoric_ratelaw::Bool = true)
-    return @set rx.rate = Catalyst.simplify(
-        (rx.rate^2) / Catalyst.oderatelaw(rx; combinatoric_ratelaw = combinatoric_ratelaw)
+"""
+    update_rate_reaction(rx, massaction = false; combinatoric_ratelaw = true)
+
+Rewrite the reaction `rx`, whose rate is the SBML kinetic law `L`, into a Catalyst mass
+action reaction if `L` is on mass action form, otherwise use `L` as written.
+
+Catalyst multiplies the rate constant of a mass action reaction by a species factor, which
+for `2A -> B` is `A^2/2` in ODEs and `A*(A-1)/2` in jumps. As `rx.rate` is `L`,
+`L^2 / oderatelaw(rx)` is `L` divided by the ODE factor, which is the rate constant if `L`
+is on (deterministic) ODE mass action form. If `massaction = true` (jump simulations), `L`
+is also allowed to be on stochastic mass action form (`L / jump factor` is constant). For
+reactions where all reactant stoichiometries are one, the ODE and jump factors are equal.
+"""
+function update_rate_reaction(
+        rx, massaction::Bool = false; combinatoric_ratelaw::Bool = true
     )
+    c_ode = Catalyst.simplify(
+        rx.rate^2 / Catalyst.oderatelaw(rx; combinatoric_ratelaw = combinatoric_ratelaw)
+    )
+    !_has_species(c_ode) && return @set rx.rate = c_ode
+
+    if massaction && any(>(1), rx.substoich)
+        c_jump = Catalyst.simplify(
+            rx.rate^2 / Catalyst.jumpratelaw(rx; combinatoric_ratelaw = combinatoric_ratelaw)
+        )
+        !_has_species(c_jump) && return @set rx.rate = c_jump
+    end
+
+    # Not mass action, so use the kinetic law as written for both ODE and jump models
+    return @set rx.only_use_rate = true
 end
+
+_has_species(x)::Bool = any(Catalyst.isspecies, Symbolics.get_variables(x))
 
 function _get_dir_save(
         write_to_file::Bool, model_as_string::Bool, path::String
