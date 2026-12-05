@@ -9,7 +9,9 @@ The keyword `massaction` should be set to `true` if the model reactions follow c
 [mass action](https://en.wikipedia.org/wiki/Law_of_mass_action) kinetics. This is because
 the most efficient `JumpProblem` (Gillespie) simulators require mass action jumps, for more
 details see [here](https://docs.sciml.ai/JumpProcesses/stable/jump_types/). For how to
-check if a model follows mass action kinetics, see the FAQ in the documentation.
+check if a model follows mass action kinetics, see the FAQ in the documentation. With
+`massaction=true`, kinetic laws on stochastic form, such as `k*A*(A-1)/2` for `2A -> B`,
+are also treated as mass action, which gives the rate `k*A^2/2` in ODE simulations.
 
 !!! note
     The `massaction` keyword argument is only relevant for jump simulations. If you import
