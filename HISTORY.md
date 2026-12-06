@@ -1,5 +1,12 @@
 # Breaking updates and feature summaries across releases
 
+## SBMLImporter 4.4.0
+
+Fixed the jump propensity for reactions where a reactant has stoichiometry larger than one
+and the kinetic law is on stochastic form, such as `k*A*(A-1)` for `2A -> B` (#180). Such
+laws are now used as written, and with `massaction = true` they are imported as mass action
+reactions for efficient jump simulations.
+
 ## SBMLImporter 4.3
 
 Added the `:promote_qualified` option to `inline_kineticlaw_parameters` in `load_SBML`,

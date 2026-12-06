@@ -30,6 +30,10 @@ end
     include("metadata.jl")
 end
 
+@safetestset "Mass action conversion" begin
+    include("massaction_conversion.jl")
+end
+
 if !core_only
     @safetestset "Import as ODEProblem" begin
         include("odeproblem_import.jl")
