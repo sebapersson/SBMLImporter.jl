@@ -7,7 +7,7 @@ or an `ODEProblem` for deterministic simulations.
 
 ## Major features
 
-- Imports an SBML models into a [Catalyst.jl](https://github.com/SciML/Catalyst.jl)
+- Imports SBML models into a [Catalyst.jl](https://github.com/SciML/Catalyst.jl)
   `ReactionSystem`. This allows for easy conversion to a JumpProblem, a SDEProblem, or an
   ODEProblem.
 - Support for a majority of SBML features, such as dynamic compartments, events, rules,

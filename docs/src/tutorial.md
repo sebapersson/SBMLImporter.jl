@@ -21,8 +21,8 @@ path_sbml = joinpath(@__DIR__, "..", "..", "test", "Models", "brusselator.xml") 
 # Simulation time span
 tspan = (0.0, 10.0)
 
-# Re-import model for SDE and ODE simulations. The massaction
-# keyword should not be provided for these workflows.
+# Import model for jump simulations. The massaction keyword
+# enables efficient jump simulations for mass action models.
 rn, cb = load_SBML(path_sbml; massaction=true)
 u0 = get_u0_map(rn)
 ps = get_parameter_map(rn)
@@ -188,15 +188,16 @@ nothing # hide
 
 With `jac=true`, the Jacobian is generated symbolically, which often improves performance.
 The `ODEProblem` can be simulated with solvers from
-[OrdinaryDiffEq.jl](https://github.comSciML/OrdinaryDiffEq.jl), for example `Rodas5P`:
+[OrdinaryDiffEq.jl](https://github.com/SciML/OrdinaryDiffEq.jl), for example `Rodas5P`:
 
 ```@example 1
 sol = solve(oprob, Rodas5P(), callback=cb)
 plot(sol; xlabel="Time [s]", ylabel="Species amount")
 ```
 
-For more information, see the [OrdinaryDiffEq.jl documentation](https://github.com/SciML
-OrdinaryDiffEq.jl). An ODE solver selection guide is available
+For more information, see the
+[OrdinaryDiffEq.jl documentation](https://github.com/SciML/OrdinaryDiffEq.jl). An ODE
+solver selection guide is available
 [here](https://sebapersson.github.io/PEtab.jl/stable/configuration/default_options).
 
 ::: tip Importing large models
@@ -244,7 +245,9 @@ the model equations during import and cannot be accessed this way.
 For downstream modeling tasks supported by Catalyst `ReactionSystem`s (e.g. bifurcation
 analysis), see the [Catalyst documentation](https://github.com/SciML/Catalyst.jl). For
 parameter estimation of SBML models, see the
-[PEtab.jl documentation](https://sebapersson.github.io/PEtab.jl/stable/)
+[PEtab.jl documentation](https://sebapersson.github.io/PEtab.jl/stable/). To export a
+Catalyst `ReactionSystem` back to SBML, see
+[SBMLExporter.jl](https://github.com/sebapersson/SBMLExporter.jl).
 
 If importing an SBML model fails, please consult the [FAQ](@ref FAQ) first. Additional
 import options and keyword arguments are documented in the [API](@ref API).

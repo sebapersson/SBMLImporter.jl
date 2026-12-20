@@ -1,7 +1,7 @@
 """
     load_SBML(path; massaction=false, kwargs...)
 
-Import an [SBML](https://sbml.org/) model into a `ReactionNetwork` that can be simulated as
+Import an [SBML](https://sbml.org/) model into a `ReactionSystem` that can be simulated as
 a `JumpProblem` for Gillespie simulations, a `SDEProblem` for chemical Langevin simulations,
 or an `ODEProblem` for deterministic simulations.
 
@@ -25,7 +25,7 @@ are also treated as mass action, which gives the rate `k*A^2/2` in ODE simulatio
     [documentation](https://docs.sciml.ai/Catalyst/stable/).
 - `ifelse_to_callback::Bool=true`: Rewrite `ifelse` (SBML piecewise) expressions to
   [callbacks](https://github.com/SciML/DiffEqCallbacks.jl). This improves
-  simulation runtime and stability. Strongly recomended to set to `true`.
+  simulation runtime and stability. Strongly recommended to set to `true`.
 - `inline_assignment_rules::Bool=false`: Inline SBML assignment rules into model equations.
     Recommended for importing large models. **However**, if set to `true`, it is
     not possible to access assignment rule variables via `sol[:var]`.

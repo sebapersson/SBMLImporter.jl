@@ -24,7 +24,7 @@ function _parse_rule!(model_SBML::ModelSBML, rule::SBML.AssignmentRule, libsbml_
         return nothing
     end
 
-    # Per the standard, an assignment rule can create a new specie. Not recomended.
+    # Per the standard, an assignment rule can create a new specie. Not recommended.
     @warn "Assignment rule creates new specie $(id). Happens when $(id) does " *
         "not correspond to any model specie, parameter, or compartment."
     c = first(keys(libsbml_model.compartments))
