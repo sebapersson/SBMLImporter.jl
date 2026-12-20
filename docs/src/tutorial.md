@@ -196,8 +196,8 @@ plot(sol; xlabel="Time [s]", ylabel="Species amount")
 ```
 
 For more information, see the
-[OrdinaryDiffEq.jl documentation](https://github.com/SciML/OrdinaryDiffEq.jl). An ODE
-solver selection guide is available
+[OrdinaryDiffEq.jl documentation](https://github.com/SciML/OrdinaryDiffEq.jl). An ODE solver
+selection guide is available
 [here](https://sebapersson.github.io/PEtab.jl/stable/configuration/default_options).
 
 ::: tip Importing large models
