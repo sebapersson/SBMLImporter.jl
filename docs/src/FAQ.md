@@ -15,7 +15,7 @@ installation failures. To reliably install and manage Julia versions across oper
 systems, we strongly recommend using [juliaup](https://github.com/JuliaLang/juliaup). If you
 are constrained to using an older Julia version, for example on an HPC cluster, and
 encounter problems, please file an issue on
-[GitHub](https://github.com/sebaperssonSBMLImporter.jl/issues).
+[GitHub](https://github.com/sebapersson/SBMLImporter.jl/issues).
 
 Second, installation failures may result from outdated versions of SBMLImporter
 dependencies. For example, if SBMLImporter is installed into the global Julia environment,
@@ -57,7 +57,7 @@ transformed into an `ODESystem` using `ModelingToolkit.jl`:
 
 ```julia
 using Catalyst, ModelingToolkit, SBMLImporter
-rn, cb = load_sbml(path_sbml)
+rn, cb = load_SBML(path_sbml)
 sys_lowered = ModelingToolkit.dae_index_lowering(ode_model(rn))
 sys_simulate = ModelingToolkit.mtkcompile(sys_lowered)
 ```
@@ -86,10 +86,11 @@ This can be done with the `mtkcompile` function from ModelingToolkitBase.jl. For
 for an ODE model do:
 
 ```julia
-using SBMLImporter, ModelingToolkitBase
-prn, cb = load_SBML(path)
-sys = mtkcompile(ode_model(prn.p))
-oprob = ODEProblem(sys, merge(Dict(prn.u0), Dict(prn.p)), tspan)
+using Catalyst, ModelingToolkitBase, SBMLImporter
+rn, cb = load_SBML(path)
+sys = mtkcompile(ode_model(rn))
+u0, ps = get_u0_map(rn), get_parameter_map(rn)
+oprob = ODEProblem(sys, merge(Dict(u0), Dict(ps)), tspan)
 ```
 
 ## How can I check if my model follows mass action kinetics?
@@ -97,11 +98,14 @@ oprob = ODEProblem(sys, merge(Dict(prn.u0), Dict(prn.p)), tspan)
 For efficient jump simulations (Gillespie type), the model should ideally follow chemical
 mass action kinetics. To inform the importer about mass action kinetics simply set the
 keyword argument `massaction=true` in `load_SBML`. Now, if you are unsure whether the model
-follows mass action kinetics, simply provide `massaction=true`. If the model does not adhere
-to mass action kinetics, a warning is thrown:
+follows mass action kinetics, simply provide `massaction=true`. Reactions whose kinetic law
+is not on mass action form, such as Michaelis-Menten kinetics, are then imported with the
+kinetic law as written. If a reaction cannot be imported as a mass action reaction for other
+reasons, for example because its stoichiometry is given by a model parameter, a warning is
+thrown:
 
 ```
-Warning: That the system is massaction was provided, however, the reaction r is not massaction. It is parsed as non massaction reaction, which can negatively impact simulation times
+Warning: That the system is massaction was provided, however, the reaction r is not massaction. It is parsed as non massaction reaction, which can negatively impact simulation times.
 ```
 
 ::: info
@@ -117,14 +121,14 @@ argument.
 If one of the SBML model parameters does not appear among the system parameters:
 
 ```julia
-prn, cb = load_SBML(path)
-parameters(prn)
+rn, cb = load_SBML(path)
+parameters(rn)
 ```
 
 but appears in the model variables:
 
 ```julia
-unknowns(prn)
+unknowns(rn)
 ```
 
 this is likely because the parameter is not set as constant in the SBML file, e.g.:
@@ -151,8 +155,8 @@ name for the first reaction in a model, do:
 
 ```julia
 using SBMLImporter, Catalyst
-prn, cb = load_SBML(path_SBML)
-sbml_reactions = reactions(prn.rn)
+rn, cb = load_SBML(path_SBML)
+sbml_reactions = reactions(rn)
 getmetadata(sbml_reactions[1], :id)
 getmetadata(sbml_reactions[1], :name)
 ```
@@ -210,7 +214,7 @@ callback formulation:
 solved by simply not rewriting `ifelse` to callback when importing the model:
 
 ```julia
-prn, cb = load_SBML(path; ifelse_to_callback = false)
+rn, cb = load_SBML(path; ifelse_to_callback = false)
 ```
 
 If neither of the above solutions work, please file an issue on
@@ -218,6 +222,11 @@ If neither of the above solutions work, please file an issue on
 
 ## Do you support SBML export?
 
-We currently do not support exporting Catalyst `ReactionSystem` to SBML. Most things are
-available in Julia for supporting SBML export though, so if anyone is interested, we would
-be happy to provide guidance for creating a SBMLExporter package.
+Yes, Catalyst `ReactionSystem` models can be exported to SBML with
+[SBMLExporter.jl](https://github.com/sebapersson/SBMLExporter.jl), the export counterpart of
+SBMLImporter:
+
+```julia
+using Catalyst, SBMLExporter
+write_SBML(rn, "model.xml")
+```

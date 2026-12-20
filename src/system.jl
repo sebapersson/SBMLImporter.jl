@@ -208,7 +208,7 @@ function _get_system_reactions(model_SBML::ModelSBML, massaction::Bool)::Tuple{S
         if massaction == true && is_massaction == false
             @warn "That the system is massaction was provided, however, the reaction \
                 $id is not massaction. It is parsed as non massaction reaction, which \
-                can negative impact simulation times."
+                can negatively impact simulation times."
         end
         push!(
             reactions_info,
@@ -373,10 +373,14 @@ for `2A -> B` is `A^2/2` in ODEs and `A*(A-1)/2` in jumps. As `rx.rate` is `L`,
 is on (deterministic) ODE mass action form. If `massaction = true` (jump simulations), `L`
 is also allowed to be on stochastic mass action form (`L / jump factor` is constant). For
 reactions where all reactant stoichiometries are one, the ODE and jump factors are equal.
+A zero kinetic law is a mass action reaction with rate constant zero.
 """
 function update_rate_reaction(
         rx, massaction::Bool = false; combinatoric_ratelaw::Bool = true
     )
+    # L^2 / oderatelaw(rx) would be 0 / 0 = NaN
+    _is_zero(rx.rate) && return rx
+
     c_ode = Catalyst.simplify(
         rx.rate^2 / Catalyst.oderatelaw(rx; combinatoric_ratelaw = combinatoric_ratelaw)
     )
@@ -394,6 +398,11 @@ function update_rate_reaction(
 end
 
 _has_species(x)::Bool = any(Catalyst.isspecies, Symbolics.get_variables(x))
+
+function _is_zero(x)::Bool
+    x = Symbolics.unwrap(x)
+    return x isa Number && iszero(x)
+end
 
 function _get_dir_save(
         write_to_file::Bool, model_as_string::Bool, path::String

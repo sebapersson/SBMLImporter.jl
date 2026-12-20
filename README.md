@@ -14,13 +14,13 @@ _Julia Importer for SBML models_
 [Contributing](https://sebapersson.github.io/SBMLImporter.jl/stable/CONTRIBUTING)
 
 SBMLImporter is a Julia package for importing dynamic
-[Systems Biology Markup Language(SBML)](https://sbml.org/) models into either a
+[Systems Biology Markup Language (SBML)](https://sbml.org/) models into either a
 `JumpProblem` for Gillespie simulations, a `SDEProblem` for chemical Langevin simulations,
 or an `ODEProblem` for deterministic simulations.
 
 Major features are:
 
-- Imports an SBML models into a [Catalyst.jl](https://github.com/SciML/Catalyst.jl)
+- Imports SBML models into a [Catalyst.jl](https://github.com/SciML/Catalyst.jl)
   `ReactionSystem`. This allows for easy conversion to a `JumpProblem`, a `SDEProblem`, or
   an `ODEProblem`.
 - Support for a majority of SBML features, such as dynamic compartments, events, rules,
@@ -45,7 +45,7 @@ see the [documentation](https://sebapersson.github.io/SBMLImporter.jl/stable/).
 
 ## Other SBML related Julia packages
 
-There are currently three other SBML related packages in Julia:
+There are currently four other SBML related packages in Julia:
 
 1. [SBML.jl](https://github.com/LCSB-BioCore/SBML.jl) wraps a subset of the
    [libSBML](https://sbml.org/software/libsbml/) functionality and is used by SBMLImporter
@@ -59,6 +59,8 @@ There are currently three other SBML related packages in Julia:
    and supports efficient `JumpProblem` (Gillespie) simulations. An extensive list of
    differences can be found in the
    [documentation](https://sebapersson.github.io/SBMLImporter.jl/stable/differences).
+4. [SBMLExporter.jl](https://github.com/sebapersson/SBMLExporter.jl) is the export
+   counterpart of SBMLImporter, and exports Catalyst `ReactionSystem` models to SBML.
 
 ## Citation
 

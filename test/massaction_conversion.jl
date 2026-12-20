@@ -6,7 +6,8 @@
     in ODE (A^2/2) and jump (A*(A-1)/2) simulations.
 =#
 
-using Catalyst, JumpProcesses, SBMLImporter, Symbolics, Test
+using Catalyst, JumpProcesses, OrdinaryDiffEqRosenbrock, SBMLImporter, Symbolics, Test
+import SciMLBase
 
 const LAW_STOCHASTIC = """<apply><times/><ci>k</ci><ci>A</ci>
 <apply><minus/><ci>A</ci><cn type="integer">1</cn></apply></apply>"""
@@ -14,6 +15,8 @@ const LAW_DETERMINISTIC = "<apply><times/><cn>0.5</cn><ci>k</ci><ci>A</ci><ci>A<
 const LAW_NOT_MASSACTION = """<apply><divide/><apply><times/><ci>k</ci><ci>A</ci></apply>
 <apply><plus/><cn type="integer">1</cn><ci>A</ci></apply></apply>"""
 const LAW_FIRST_ORDER = "<apply><times/><ci>k</ci><ci>A</ci></apply>"
+const LAW_ZERO_REAL = "<cn>0</cn>"
+const LAW_ZERO_INTEGER = "<cn type=\"integer\">0</cn>"
 
 # A -> B (or 2A -> B) with kinetic law `law` (MathML), and optionally a second reaction
 # C -> D with product stoichiometry `cd_stoich` (a non-integer value means Catalyst does
@@ -157,5 +160,21 @@ end
         rx = get_reaction_ab(rn)
         ode, _ = get_rate_laws(rn, rx)
         @test all(evaluate_rate(ode, rn, a) ≈ 0.5 * a^2 for a in A_VALUES)
+    end
+end
+
+# A zero kinetic law must give a zero rate, and not 0 / 0 = NaN from dividing the law by the
+# ODE rate law when checking for mass action form
+@testset "Zero law, 2A -> B with 0" begin
+    for law in [LAW_ZERO_REAL, LAW_ZERO_INTEGER], massaction in [false, true]
+        rn, _ = load_SBML(get_sbml(law); model_as_string = true, massaction = massaction)
+        rx = get_reaction_ab(rn)
+        ode, jump = get_rate_laws(rn, rx)
+        @test all(evaluate_rate(ode, rn, a) == 0.0 for a in A_VALUES)
+        @test all(evaluate_rate(jump, rn, a) == 0.0 for a in A_VALUES)
+        oprob = ODEProblem(rn, get_u0_map(rn), (0.0, 10.0), get_parameter_map(rn))
+        sol = solve(oprob, Rodas5P())
+        @test SciMLBase.successful_retcode(sol)
+        @test sol[rn.A][end] == 100.0
     end
 end
